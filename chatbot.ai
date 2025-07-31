@@ -1,0 +1,32 @@
+# SwiftShip AI Agent - Legacy Command Line Interface
+# This file has been upgraded to a full web-based AI assistant
+# The new AI agent is integrated into the SwiftShip web application
+
+# To use the new AI agent:
+# 1. Start the Next.js development server: npm run dev
+# 2. Visit http://localhost:3000
+# 3. Click the AI Assistant button in the navigation or the floating chat button
+# 4. Or visit http://localhost:3000/ai-demo to see the AI capabilities
+
+# For backend API access:
+# POST /api/ai-agent/chat
+# Body: { "message": "your message here" }
+
+print("""
+🤖 SwiftShip AI Agent has been upgraded!
+
+The chatbot is now integrated into the SwiftShip web application with:
+✅ Real-time order tracking
+✅ Intelligent pricing quotes  
+✅ Booking assistance
+✅ 24/7 customer support
+✅ Modern web interface
+✅ Mobile-responsive design
+
+To access the new AI agent:
+1. Run: npm run dev
+2. Visit: http://localhost:3000
+3. Click the AI Assistant button
+
+For API documentation, visit: http://localhost:3000/ai-demo
+""")
