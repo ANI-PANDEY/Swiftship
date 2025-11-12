@@ -6,29 +6,36 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Badge } from '@/components/ui/badge'
 import { 
   MessageSquare, 
   Send, 
   Bot, 
   User, 
-  Minimize2, 
-  Maximize2, 
   X,
   Package,
   Calculator,
   Phone,
-  Truck
+  Truck,
+  MapPin,
+  Clock
 } from 'lucide-react'
 import { useAIChat } from '@/hooks/use-ai-chat'
+import { MiniLiveMap } from '@/components/mini-live-map'
+
+interface SuggestedAction {
+  type: string
+  label: string
+  orderId?: string
+  variant?: 'default' | 'destructive' | 'outline' | 'secondary' | 'ghost' | 'link'
+}
 
 interface Message {
   id: string
   content: string
   type: 'user' | 'ai'
   timestamp: Date
-  messageType?: 'info' | 'success' | 'error' | 'support'
-  suggestedActions?: string[]
+  messageType?: 'info' | 'success' | 'error' | 'support' | 'order_action' | 'order_info' | 'text' | 'location_info'
+  suggestedActions?: SuggestedAction[]
   data?: any
 }
 
@@ -41,11 +48,17 @@ export function AIChat({ className = '' }: AIChatProps) {
   const [messages, setMessages] = useState<Message[]>([
     {
       id: '1',
-      content: "👋 Hi! I'm SwiftShip AI, your personal delivery assistant. I can help you track orders, get pricing quotes, book deliveries, and answer any questions about our services. How can I help you today?",
+      content:
+        "👋 Hi! I'm SwiftShip AI, your personal delivery assistant. I can help you track orders, get pricing quotes, book deliveries, cancel orders, and answer any questions about our services. How can I help you today?",
       type: 'ai',
       timestamp: new Date(),
       messageType: 'info',
-      suggestedActions: ['Track Order', 'Get Pricing', 'Book Delivery', 'Contact Support']
+      suggestedActions: [
+        { type: 'track_order', label: 'Track Order' },
+        { type: 'get_quote', label: 'Get Pricing' },
+        { type: 'book_delivery', label: 'Book Delivery' },
+        { type: 'cancel_order', label: 'Cancel Order', variant: 'outline' }
+      ]
     }
   ])
   const [inputMessage, setInputMessage] = useState('')
@@ -114,7 +127,7 @@ export function AIChat({ className = '' }: AIChatProps) {
           content: data.data.response,
           type: 'ai',
           timestamp: new Date(),
-          messageType: data.data.type,
+          messageType: data.data.messageType,
           suggestedActions: data.data.suggestedActions,
           data: data.data.data
         }
@@ -189,6 +202,9 @@ export function AIChat({ className = '' }: AIChatProps) {
       case 'Book Delivery':
         message = 'I want to book a delivery'
         break
+      case 'Cancel Order':
+        message = 'I want to cancel my order'
+        break
       case 'Contact Support':
         message = 'I need help from support'
         break
@@ -234,6 +250,109 @@ export function AIChat({ className = '' }: AIChatProps) {
     }
   }
 
+  const handleSuggestedAction = async (action: SuggestedAction) => {
+    const actionKey = `${action.type}-${action.orderId || 'global'}`
+    
+    // Prevent duplicate processing
+    if (processingActions.has(actionKey)) {
+      return
+    }
+
+    setProcessingActions(prev => new Set(prev).add(actionKey))
+
+    try {
+      switch (action.type) {
+        case 'cancel_order':
+          if (action.orderId) {
+            // Handle specific order cancellation
+            const confirmed = window.confirm(
+              `Are you sure you want to cancel order ${action.orderId}? This action cannot be undone.`
+            )
+            if (confirmed) {
+              const reason = window.prompt('Please provide a reason for cancellation:')
+              if (reason) {
+                await handleOrderCancellation(action.orderId, reason)
+              }
+            }
+          } else {
+            // General cancellation inquiry
+            await sendMessage('I want to cancel my order', true)
+          }
+          break
+        case 'show_live_map':
+          if (action.orderId) {
+            window.open(`/track?id=${action.orderId}`, '_blank')
+          } else {
+            await sendMessage('Show me live location of my order', true)
+          }
+          break
+        case 'track_order':
+          if (action.orderId) {
+            window.open(`/track?id=${action.orderId}`, '_blank')
+          } else {
+            await sendMessage('I want to track my order', true)
+          }
+          break
+        case 'get_quote':
+          window.open('/book', '_blank')
+          break
+        case 'book_delivery':
+          window.open('/book', '_blank')
+          break
+        default:
+          await sendMessage(action.label, true)
+      }
+    } finally {
+      setTimeout(() => {
+        setProcessingActions(prev => {
+          const newSet = new Set(prev)
+          newSet.delete(actionKey)
+          return newSet
+        })
+      }, 1000)
+    }
+  }
+
+  const handleOrderCancellation = async (orderId: string, reason: string) => {
+    try {
+      const response = await fetch(`/api/orders/${orderId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          action: 'cancel',
+          reason: reason
+        })
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        const successMessage: Message = {
+          id: Date.now().toString(),
+          content: `✅ Order ${orderId} has been successfully cancelled. You will receive a refund within 3-5 business days. A confirmation email has been sent to you.`,
+          type: 'ai',
+          timestamp: new Date(),
+          messageType: 'success'
+        }
+        setMessages(prev => [...prev, successMessage])
+      } else {
+        throw new Error(data.message || 'Failed to cancel order')
+      }
+    } catch (error) {
+      console.error('Order cancellation error:', error)
+      const errorMessage: Message = {
+        id: Date.now().toString(),
+        content: `❌ Sorry, I couldn't cancel order ${orderId}. ${error instanceof Error ? error.message : 'Please try again or contact support.'}`,
+        type: 'ai',
+        timestamp: new Date(),
+        messageType: 'error'
+      }
+      setMessages(prev => [...prev, errorMessage])
+    }
+  }
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     sendMessage(inputMessage)
@@ -258,9 +377,17 @@ export function AIChat({ className = '' }: AIChatProps) {
 
   const getActionIcon = (action: string) => {
     switch (action) {
+      case 'track_order': return <Package className="h-4 w-4" />
+      case 'show_live_map': return <MapPin className="h-4 w-4" />
+      case 'get_quote': return <Calculator className="h-4 w-4" />
+      case 'book_delivery': return <Truck className="h-4 w-4" />
+      case 'cancel_order': return <X className="h-4 w-4" />
+      case 'contact_support': return <Phone className="h-4 w-4" />
+      // Legacy support for old action names
       case 'Track Order': return <Package className="h-4 w-4" />
       case 'Get Pricing': return <Calculator className="h-4 w-4" />
       case 'Book Delivery': return <Truck className="h-4 w-4" />
+      case 'Cancel Order': return <X className="h-4 w-4" />
       case 'Contact Support': return <Phone className="h-4 w-4" />
       default: return null
     }
@@ -349,36 +476,54 @@ export function AIChat({ className = '' }: AIChatProps) {
                           </div>
                         </div>
                         
+                        {/* Show mini live map for location-related messages */}
+                        {message.type === 'ai' && message.messageType === 'location_info' && (
+                          <div className="mt-4 transform transition-all duration-300 hover:scale-105">
+                            <MiniLiveMap orderId="SW123457" />
+                          </div>
+                        )}
+                        
                         {message.suggestedActions && message.suggestedActions.length > 0 && (
                           <div className="flex flex-wrap gap-1 max-w-full overflow-hidden">
                             {message.suggestedActions.map((action, index) => {
-                              const actionKey = `${action}-${message.id}`
+                              const actionKey = `${action.type}-${action.orderId || message.id}`
                               const isProcessing = processingActions.has(actionKey)
                               const isSelected = selectedActions.has(actionKey)
                               
                               return (
                                 <Button
                                   key={index}
-                                  variant={isSelected ? "default" : "outline"}
+                                  variant={action.variant || (isSelected ? "default" : "outline")}
                                   size="sm"
-                                  onClick={() => handleQuickAction(action, message.id)}
-                                  className={`h-7 text-xs transition-all duration-200 flex-shrink-0 max-w-full ${
-                                    isSelected 
-                                      ? 'bg-blue-600 text-white hover:bg-blue-700' 
-                                      : 'hover:bg-blue-50 dark:hover:bg-blue-900/20'
+                                  onClick={() => handleSuggestedAction(action)}
+                                  className={`h-8 text-xs transition-all duration-200 flex-shrink-0 max-w-full transform hover:scale-105 shadow-sm hover:shadow-md font-medium ${
+                                    action.type === 'show_live_map' 
+                                      ? 'bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white border-0' 
+                                      : action.type === 'track_order'
+                                        ? 'bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white border-0'
+                                        : action.type === 'cancel_order'
+                                          ? 'bg-gradient-to-r from-red-500 to-pink-500 hover:from-red-600 hover:to-pink-600 text-white border-0'
+                                          : isSelected 
+                                            ? 'bg-gradient-to-r from-green-500 to-emerald-500 text-white hover:from-green-600 hover:to-emerald-600 border-0' 
+                                            : action.variant === 'destructive'
+                                              ? 'hover:bg-red-50 dark:hover:bg-red-900/20'
+                                              : 'hover:bg-blue-50 dark:hover:bg-blue-900/20'
                                   } ${
-                                    isProcessing ? 'opacity-75 cursor-wait' : ''
+                                    isProcessing ? 'opacity-75 cursor-wait animate-pulse' : ''
                                   }`}
                                   disabled={isProcessing}
                                 >
                                   {isProcessing ? (
-                                    <div className="w-3 h-3 border border-current border-t-transparent rounded-full animate-spin mr-1 flex-shrink-0" />
+                                    <div className="w-3 h-3 border border-current border-t-transparent rounded-full animate-spin mr-1.5 flex-shrink-0" />
                                   ) : (
-                                    getActionIcon(action)
+                                    <span className="mr-1.5">{getActionIcon(action.type)}</span>
                                   )}
-                                  <span className="ml-1 truncate">{action}</span>
+                                  <span className="truncate">{action.label}</span>
+                                  {action.orderId && (
+                                    <span className="ml-1 text-xs opacity-75">({action.orderId})</span>
+                                  )}
                                   {isSelected && !isProcessing && (
-                                    <span className="ml-1 text-xs flex-shrink-0">✓</span>
+                                    <span className="ml-1.5 text-xs flex-shrink-0">✓</span>
                                   )}
                                 </Button>
                               )

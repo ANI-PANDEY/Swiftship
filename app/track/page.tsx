@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Navigation } from "@/components/navigation"
+import { LiveTrackingMap } from "@/components/live-tracking-map"
 import { Search, MapPin, Truck, Package, Clock, CheckCircle, AlertCircle, Phone, MessageCircle } from "lucide-react"
 import { useSearchParams } from "next/navigation"
 import { METHODS } from "http"
@@ -181,16 +182,49 @@ export default function TrackPage() {
 
     setIsLoading(true)
     setError("")
-    setTimeout(() => {
-      const data = mockTrackingData[idToTrack as keyof typeof mockTrackingData]
-      if (data) {
-        setTrackingData(data)
+
+    try {
+      const response = await fetch(`/api/tracking/${idToTrack}`)
+      const result = await response.json()
+
+      if (result.success) {
+        // Transform API data to match component expectations
+        const apiData = result.data
+        const transformedData = {
+          id: apiData.orderId,
+          status: apiData.status,
+          statusText: apiData.status.charAt(0).toUpperCase() + apiData.status.slice(1).replace('_', ' '),
+          estimatedDelivery: apiData.delivery.estimatedDate || new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
+          sender: {
+            name: apiData.sender.name,
+            address: `${apiData.sender.city}, ${apiData.sender.state}`
+          },
+          recipient: {
+            name: apiData.recipient.name,
+            address: `${apiData.recipient.city}, ${apiData.recipient.state}`,
+            phone: apiData.recipient.phone
+          },
+          timeline: apiData.tracking.timeline.map((event: any, index: number) => ({
+            status: event.status,
+            title: event.title,
+            description: event.description,
+            timestamp: event.timestamp,
+            location: event.location,
+            completed: index < apiData.tracking.timeline.length - 1 || apiData.status === 'delivered'
+          }))
+        }
+        setTrackingData(transformedData)
       } else {
-        setError("Tracking ID not found. Please check and try again.")
+        setError(result.message || "Tracking ID not found. Please check and try again.")
         setTrackingData(null)
       }
+    } catch (error) {
+      console.error("Tracking error:", error)
+      setError("Failed to fetch tracking information. Please try again.")
+      setTrackingData(null)
+    } finally {
       setIsLoading(false)
-    }, 1000)
+    }
   }
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -332,24 +366,8 @@ export default function TrackPage() {
                   </CardContent>
                 </Card>
 
-                {/* Map Placeholder */}
-                <Card className="glass dark:glass-dark border-0">
-                  <CardHeader>
-                    <CardTitle>Live Tracking Map</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="h-64 bg-gradient-to-br from-blue-100 to-purple-100 dark:from-blue-900/20 dark:to-purple-900/20 rounded-lg flex items-center justify-center">
-                      <div className="text-center">
-                        <MapPin className="h-12 w-12 text-blue-600 mx-auto mb-2" />
-                        <p className="text-gray-600 dark:text-gray-400">
-                          Interactive map integration would be here
-                          <br />
-                          (Mapbox/Google Maps)
-                        </p>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
+                {/* Live Tracking Map */}
+                <LiveTrackingMap orderId={trackingData.id} />
 
                 {/* Timeline */}
                 <Card className="glass dark:glass-dark border-0">

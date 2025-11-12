@@ -92,18 +92,19 @@ export default function DashboardPage() {
 
         if (ordersResponse.ok) {
           const ordersData = await ordersResponse.json()
-          if (ordersData.success) {
-            setOrders(ordersData.data.orders)
+          if (ordersData.success && ordersData.data) {
+            setOrders(ordersData.data.orders || [])
             
             // Calculate stats
-            const totalOrders = ordersData.data.total
-            const activeOrders = ordersData.data.orders.filter(order => 
+            const totalOrders = ordersData.data.total || ordersData.data.orders?.length || 0
+            const orders = ordersData.data.orders || []
+            const activeOrders = orders.filter(order => 
               ['pending', 'confirmed', 'picked_up', 'in_transit', 'out_for_delivery'].includes(order.status)
             ).length
-            const completedOrders = ordersData.data.orders.filter(order => 
+            const completedOrders = orders.filter(order => 
               order.status === 'delivered'
             ).length
-            const totalSpent = ordersData.data.orders.reduce((sum, order) => 
+            const totalSpent = orders.reduce((sum, order) => 
               sum + (order.pricing?.total || 0), 0
             )
 
@@ -113,14 +114,22 @@ export default function DashboardPage() {
               completedOrders,
               totalSpent
             })
+          } else {
+            // API returned success: false
+            console.log('API returned error:', ordersData.message)
+            setOrders([])
+            setStats({ totalOrders: 0, activeOrders: 0, completedOrders: 0, totalSpent: 0 })
           }
         } else {
-          // If API fails, show empty state
+          // HTTP error status
+          console.log('API request failed with status:', ordersResponse.status)
+          const errorText = await ordersResponse.text()
+          console.log('Error response:', errorText)
           setOrders([])
           setStats({ totalOrders: 0, activeOrders: 0, completedOrders: 0, totalSpent: 0 })
         }
       } catch (apiError) {
-        console.log('API not available, showing empty state')
+        console.log('API request failed:', apiError.message)
         setOrders([])
         setStats({ totalOrders: 0, activeOrders: 0, completedOrders: 0, totalSpent: 0 })
       }

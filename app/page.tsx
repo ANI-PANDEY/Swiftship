@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Navigation } from "@/components/navigation"
+import { InstantDeliveryVan } from "@/components/instant-delivery-van"
+import { VanNotification } from "@/components/van-notification"
 import { Truck, MapPin, Clock, Shield, ArrowRight, Package, Users, Globe, Zap, MessageSquare } from "lucide-react"
 import Link from "next/link"
 
@@ -45,6 +47,8 @@ export default function HomePage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900">
       <Navigation />
+      <InstantDeliveryVan />
+      <VanNotification />
 
       {/* Hero Section */}
       <section className="relative pt-20 pb-16 overflow-hidden">

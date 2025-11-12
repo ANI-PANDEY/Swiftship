@@ -4,7 +4,7 @@ const User = require("../models/User")
 const authenticateToken = async (req, res, next) => {
   try {
     const authHeader = req.headers["authorization"]
-    const token = authHeader && authHeader.split(" ")[1] // Bearer TOKEN
+    const token = authHeader && authHeader.split(" ")[1] 
 
     if (!token) {
       return res.status(401).json({
@@ -15,7 +15,7 @@ const authenticateToken = async (req, res, next) => {
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET || "fallback_secret")
 
-    // Check if user still exists and is active
+    // Check if user still exists and is active or not
     const user = await User.findById(decoded.userId)
     if (!user || !user.isActive) {
       return res.status(401).json({
@@ -59,3 +59,6 @@ module.exports = {
   authenticateToken,
   requireRole,
 }
+  // this middleware cheack the role of the user like who is the admin and who is the user.
+  //also it wil check where the this are working properly or not 
+  //if any problem occurs you can directly go to the chatbot for the further assistance

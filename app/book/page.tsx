@@ -100,15 +100,98 @@ export default function BookDeliveryPage() {
     e.preventDefault()
     setIsLoading(true)
 
-    // Mock booking submission
-    setTimeout(() => {
-      const bookingId = "SW" + Math.random().toString(36).substr(2, 9).toUpperCase()
-      toast({
-        title: "Booking confirmed!",
-        description: `Your booking ID is ${bookingId}. You'll receive a confirmation email shortly.`,
+    try {
+      // Prepare order data
+      const orderData = {
+        sender: {
+          name: formData.senderName,
+          phone: formData.senderPhone,
+          email: formData.senderEmail,
+          address: {
+            street: formData.senderAddress,
+            city: "Delhi", // You can add city/state fields to form
+            state: "Delhi",
+            zipCode: "110001",
+            country: "India"
+          }
+        },
+        recipient: {
+          name: formData.recipientName,
+          phone: formData.recipientPhone,
+          email: formData.recipientEmail,
+          address: {
+            street: formData.recipientAddress,
+            city: "Delhi",
+            state: "Delhi",
+            zipCode: "110001",
+            country: "India"
+          }
+        },
+        package: {
+          description: formData.packageDescription,
+          weight: parseFloat(formData.packageWeight),
+          dimensions: {
+            length: 10,
+            width: 10,
+            height: 10
+          },
+          value: 1000,
+          category: "other",
+          isFragile: formData.fragile,
+          requiresSignature: formData.signature
+        },
+        delivery: {
+          type: formData.deliveryType,
+          estimatedDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
+          timeSlot: "anytime",
+          instructions: formData.specialInstructions
+        },
+        pricing: {
+          basePrice: 200,
+          weightCharge: parseFloat(formData.packageWeight) * 10,
+          distanceCharge: 150,
+          urgencyCharge: deliveryTypes.find(t => t.id === formData.deliveryType)?.price || 150,
+          insuranceCharge: 0,
+          additionalServices: 0,
+          tax: 20,
+          discount: 0,
+          total: 200 + (parseFloat(formData.packageWeight) * 10) + 150 + (deliveryTypes.find(t => t.id === formData.deliveryType)?.price || 150) + 20
+        }
+      }
+
+      const response = await fetch('/api/orders', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(orderData)
       })
+
+      const result = await response.json()
+
+      if (result.success) {
+        toast({
+          title: "Booking confirmed!",
+          description: `Your tracking ID is ${result.data.orderSummary.trackingId}. Track your package at ${result.data.trackingUrl}`,
+        })
+        router.push(`/order-confirmation/${result.data.orderSummary.orderId}`)
+      } else {
+        toast({
+          title: "Booking failed",
+          description: result.message || "Please try again.",
+          variant: "destructive"
+        })
+      }
+    } catch (error) {
+      console.error('Booking error:', error)
+      toast({
+        title: "Booking failed",
+        description: "Please try again.",
+        variant: "destructive"
+      })
+    } finally {
       setIsLoading(false)
-    }, 2000)
+    }
   }
 
   return (
